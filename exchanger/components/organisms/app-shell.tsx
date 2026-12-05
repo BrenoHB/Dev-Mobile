@@ -1,4 +1,5 @@
 import { IconButton } from '@/components/atoms/icon-button'
+import { useSession } from '@/context/session-context'
 import { colors, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -14,6 +15,7 @@ type AppShellProps = {
 
 export function AppShell({ children, style, showLogout = false }: AppShellProps) {
   const insets = useSafeAreaInsets()
+  const { signOut } = useSession()
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing.lg }, style]}>
@@ -31,7 +33,7 @@ export function AppShell({ children, style, showLogout = false }: AppShellProps)
           <IconButton
             accessibilityRole="button"
             accessibilityLabel="Sair da conta"
-            onPress={() => router.replace('/login')}
+            onPress={signOut}
             style={[styles.logoutButton, { top: insets.top + spacing.lg }]}
           >
             <Feather name="log-out" size={18} color={colors.textMuted} />

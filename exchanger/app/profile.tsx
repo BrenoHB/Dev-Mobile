@@ -1,6 +1,7 @@
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
 import { AppShell } from '@/components/organisms/app-shell'
+import { useSession } from '@/context/session-context'
 import { colors, radius, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -34,9 +35,11 @@ function SettingRow({ icon, label, value, onPress }: SettingRowProps) {
 }
 
 export default function Profile() {
+  const { session, signOut } = useSession()
   const [notificationsEnabled, setNotificationsEnabled] = useState(true)
-  const [name, setName] = useState('João Silva')
-  const [email, setEmail] = useState('joao.silva@email.com')
+  const [name, setName] = useState(session?.user.name ?? '')
+  const [email, setEmail] = useState(session?.user.email ?? '')
+  const memberSince = session ? new Date(session.user.createdAt).getFullYear() : null
   const [draftName, setDraftName] = useState(name)
   const [draftEmail, setDraftEmail] = useState(email)
   const [editVisible, setEditVisible] = useState(false)
@@ -89,9 +92,11 @@ export default function Profile() {
           <View style={styles.identityCopy}>
             <AppText variant="label">{name}</AppText>
             <AppText color={colors.textMuted}>{email}</AppText>
-            <AppText variant="caption" color={colors.gold} style={styles.memberSince}>
-              Membro desde 2024
-            </AppText>
+            {memberSince ? (
+              <AppText variant="caption" color={colors.gold} style={styles.memberSince}>
+                Membro desde {memberSince}
+              </AppText>
+            ) : null}
           </View>
           <Pressable
             accessibilityRole="button"
@@ -157,7 +162,7 @@ export default function Profile() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Sair da conta"
-          onPress={() => router.replace('/login')}
+          onPress={signOut}
           style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
           <Feather name="log-out" size={17} color={colors.negative} />
           <AppText style={styles.logoutLabel}>Sair da conta</AppText>
