@@ -1,0 +1,6 @@
+# Arquivos que não vão para o Vercel no deploy.
+# As variáveis de produção ficam no painel do Vercel, nunca no upload.
+.env
+.env.*
+test
+vitest.config.js

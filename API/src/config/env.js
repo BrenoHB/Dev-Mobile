@@ -1,5 +1,5 @@
-import 'dotenv/config'
-
+// No computador as variáveis vêm do arquivo .env (npm run dev usa --env-file=.env).
+// No Vercel elas vêm do painel do projeto.
 export const env = {
   port: Number(process.env.PORT ?? 3333),
   nodeEnv: process.env.NODE_ENV ?? 'development',

@@ -1,10 +1,8 @@
-import { RequestHandler } from 'express'
-
-import { AppError } from '../errors/app-error'
-import { verifyToken } from '../lib/jwt'
+import { AppError } from '../errors/app-error.js'
+import { verifyToken } from '../lib/jwt.js'
 
 // Exige o header "Authorization: Bearer <token>" e coloca o id do usuário em req.userId
-export const ensureAuthenticated: RequestHandler = (req, _res, next) => {
+export function ensureAuthenticated(req, _res, next) {
   const [scheme, token] = req.headers.authorization?.split(' ') ?? []
 
   if (scheme !== 'Bearer' || !token) {

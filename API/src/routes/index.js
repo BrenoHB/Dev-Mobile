@@ -1,8 +1,8 @@
 import { Router } from 'express'
 
-import { createSessionController } from '../controllers/session-controller'
-import { createUserController, showCurrentUserController } from '../controllers/user-controller'
-import { ensureAuthenticated } from '../middlewares/ensure-authenticated'
+import { createSessionController } from '../controllers/session-controller.js'
+import { createUserController, showCurrentUserController } from '../controllers/user-controller.js'
+import { ensureAuthenticated } from '../middlewares/ensure-authenticated.js'
 
 export const routes = Router()
 

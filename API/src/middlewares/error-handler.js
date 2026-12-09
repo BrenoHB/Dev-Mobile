@@ -1,8 +1,7 @@
-import { ErrorRequestHandler } from 'express'
+import { AppError } from '../errors/app-error.js'
 
-import { AppError } from '../errors/app-error'
-
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+// O Express só trata como middleware de erro quando a função declara os 4 parâmetros
+export function errorHandler(error, _req, res, _next) {
   if (error instanceof AppError) {
     res.status(error.statusCode).json({ message: error.message, fields: error.fields })
     return
