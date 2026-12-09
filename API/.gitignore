@@ -1,9 +1,6 @@
 # dependencies
 node_modules/
 
-# build
-dist/
-
 # env files
 .env
 .env*.local
@@ -12,8 +9,9 @@ dist/
 npm-debug.*
 *.log
 
-# typescript
-*.tsbuildinfo
-
 # macOS
 .DS_Store
+
+# Vercel (ligação local com o projeto)
+.vercel
+.env*

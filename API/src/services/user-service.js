@@ -1,21 +1,14 @@
 import bcrypt from 'bcryptjs'
 
-import { AppError } from '../errors/app-error'
-import { supabase } from '../lib/supabase'
-import { CreateUserInput, User } from '../types/user'
+import { AppError } from '../errors/app-error.js'
+import { supabase } from '../lib/supabase.js'
 
 export const SALT_ROUNDS = 10
 const UNIQUE_VIOLATION = '23505'
 const PUBLIC_COLUMNS = 'id, nome, email, criado_em'
 
-export type UsuarioRow = {
-  id: number
-  nome: string
-  email: string
-  criado_em: string
-}
-
-export function toUser(row: UsuarioRow): User {
+// Linha da tabela usuarios → JSON da API
+export function toUser(row) {
   return {
     id: row.id,
     name: row.nome,
@@ -29,7 +22,7 @@ function emailTaken() {
   return new AppError(message, 409, { email: message })
 }
 
-export async function createUser({ name, email, password }: CreateUserInput): Promise<User> {
+export async function createUser({ name, email, password }) {
   const { data: existing, error: findError } = await supabase
     .from('usuarios')
     .select('id')
@@ -45,7 +38,7 @@ export async function createUser({ name, email, password }: CreateUserInput): Pr
     .from('usuarios')
     .insert({ nome: name, email, senha })
     .select(PUBLIC_COLUMNS)
-    .single<UsuarioRow>()
+    .single()
 
   // Cobre o caso de dois cadastros simultâneos com o mesmo e-mail (exige UNIQUE na coluna)
   if (error?.code === UNIQUE_VIOLATION) throw emailTaken()
@@ -54,12 +47,12 @@ export async function createUser({ name, email, password }: CreateUserInput): Pr
   return toUser(data)
 }
 
-export async function findUserById(id: number): Promise<User | null> {
+export async function findUserById(id) {
   const { data, error } = await supabase
     .from('usuarios')
     .select(PUBLIC_COLUMNS)
     .eq('id', id)
-    .maybeSingle<UsuarioRow>()
+    .maybeSingle()
 
   if (error) throw error
 

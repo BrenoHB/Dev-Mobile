@@ -1,30 +1,25 @@
 import bcrypt from 'bcryptjs'
 
-import { AppError } from '../errors/app-error'
-import { signToken } from '../lib/jwt'
-import { supabase } from '../lib/supabase'
-import { Session, SignInInput } from '../types/user'
-import { SALT_ROUNDS, UsuarioRow, toUser } from './user-service'
+import { AppError } from '../errors/app-error.js'
+import { signToken } from '../lib/jwt.js'
+import { supabase } from '../lib/supabase.js'
+import { SALT_ROUNDS, toUser } from './user-service.js'
 
 // Usado quando o e-mail não existe, para a resposta demorar o mesmo que uma senha errada
 // e não revelar quais e-mails estão cadastrados
 const DUMMY_HASH = bcrypt.hashSync('senha-inexistente', SALT_ROUNDS)
 
-function invalidCredentials() {
-  return new AppError('E-mail ou senha incorretos', 401)
-}
-
-export async function signIn({ email, password }: SignInInput): Promise<Session> {
+export async function signIn({ email, password }) {
   const { data, error } = await supabase
     .from('usuarios')
     .select('id, nome, email, criado_em, senha')
     .eq('email', email)
-    .maybeSingle<UsuarioRow & { senha: string }>()
+    .maybeSingle()
 
   if (error) throw error
 
   const passwordMatches = await bcrypt.compare(password, data?.senha ?? DUMMY_HASH)
-  if (!data || !passwordMatches) throw invalidCredentials()
+  if (!data || !passwordMatches) throw new AppError('E-mail ou senha incorretos', 401)
 
   return {
     token: signToken(data.id),

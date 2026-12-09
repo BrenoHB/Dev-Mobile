@@ -1,10 +1,10 @@
 # Exchanger API
 
-API em Node.js + Express + TypeScript consumida pelo app [exchanger](../exchanger).
+API em Node.js + Express (JavaScript) consumida pelo app [exchanger](../exchanger).
 
 ## Requisitos
 
-- Node.js 20 ou superior
+- Node.js 22 ou superior
 
 ## Como rodar
 
@@ -61,12 +61,13 @@ routes.get('/favoritos', ensureAuthenticated, listFavoritesController)
 
 ## Scripts
 
-| Script              | Descrição                                       |
-| ------------------- | ----------------------------------------------- |
-| `npm run dev`       | Roda em modo desenvolvimento com reload (tsx)   |
-| `npm run build`     | Compila o TypeScript para `dist/`               |
-| `npm start`         | Roda a versão compilada                         |
-| `npm run typecheck` | Verifica os tipos sem gerar arquivos            |
+| Script        | Descrição                                                        |
+| ------------- | ---------------------------------------------------------------- |
+| `npm run dev` | Roda no computador, lendo o `.env` e reiniciando a cada alteração |
+| `npm start`   | Roda sem reiniciar (as variáveis precisam estar no ambiente)      |
+| `npm test`    | Roda os testes automáticos (Vitest)                               |
+
+Não há etapa de build: o Node roda os arquivos de `src/` direto.
 
 ## Variáveis de ambiente
 
@@ -84,16 +85,16 @@ routes.get('/favoritos', ensureAuthenticated, listFavoritesController)
 
 ```
 src/
-├── app.ts           # Configuração do Express (middlewares e rotas)
-├── server.ts        # Inicialização do servidor
-├── config/          # Configurações e variáveis de ambiente
-├── lib/             # Clientes externos (Supabase)
+├── app.js           # Configuração do Express (middlewares e rotas); o Vercel usa este arquivo
+├── server.js        # Sobe o servidor no computador (npm run dev)
+├── config/          # Variáveis de ambiente
+├── lib/             # Clientes externos (Supabase, JWT) e validação comum
 ├── routes/          # Definição das rotas
-├── controllers/     # Recebem a requisição e devolvem a resposta
-├── services/        # Regras de negócio
+├── controllers/     # Validam a requisição e devolvem a resposta
+├── services/        # Regras de negócio e acesso ao banco
 ├── errors/          # Erros da aplicação (AppError → status HTTP)
-├── middlewares/     # Middlewares (erros, 404, etc.)
-└── types/           # Tipos compartilhados
+└── middlewares/     # Middlewares (login, erros, 404)
+test/                # Testes automáticos (Supabase simulado)
 ```
 
 ## Conectando com o app
