@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# build
+dist/
+
+# env files
+.env
+.env*.local
+
+# logs
+npm-debug.*
+*.log
+
+# typescript
+*.tsbuildinfo
+
+# macOS
+.DS_Store

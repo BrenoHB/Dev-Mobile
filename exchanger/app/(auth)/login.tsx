@@ -1,13 +1,53 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { router } from 'expo-router'
 import { AppText } from '@/components/atoms/app-text'
+import { TextField } from '@/components/molecules/text-field'
 import { AppShell } from '@/components/organisms/app-shell'
+import { useSession } from '@/context/session-context'
+import { describeError } from '@/lib/api'
 import { colors, radius, spacing } from '@/theme'
 
+type Field = 'email' | 'password'
+type Errors = Partial<Record<Field, string>>
+
 export default function Login() {
+  const { signIn } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const passwordRef = useRef<TextInput>(null)
+
+  function clearError(field: Field) {
+    setErrors((current) => ({ ...current, [field]: undefined }))
+    setFormError(null)
+  }
+
+  async function handleSubmit() {
+    if (submitting) return
+
+    const nextErrors: Errors = {}
+    if (!email.trim()) nextErrors.email = 'Informe seu e-mail'
+    if (!password) nextErrors.password = 'Informe sua senha'
+    setErrors(nextErrors)
+    setFormError(null)
+    if (Object.keys(nextErrors).length > 0) return
+
+    setSubmitting(true)
+    try {
+      await signIn(email.trim(), password)
+      router.replace('/')
+    } catch (error) {
+      const { message, fields } = describeError(error)
+      if (fields) setErrors(fields as Errors)
+      else setFormError(message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <AppShell style={styles.shell}>
@@ -19,41 +59,58 @@ export default function Login() {
       </View>
 
       <View style={styles.form}>
-        <View style={styles.field}>
-          <AppText variant="caption">E-mail</AppText>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            placeholder="voce@email.com"
-            placeholderTextColor={colors.textMuted}
-            selectionColor={colors.gold}
-            style={styles.input}
-          />
-        </View>
+        <TextField
+          label="E-mail"
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value)
+            clearError('email')
+          }}
+          error={errors.email}
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          keyboardType="email-address"
+          placeholder="voce@email.com"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+        />
 
-        <View style={styles.field}>
-          <AppText variant="caption">Senha</AppText>
-          <TextInput
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            placeholder="••••••••"
-            placeholderTextColor={colors.textMuted}
-            selectionColor={colors.gold}
-            style={styles.input}
-          />
-        </View>
+        <TextField
+          ref={passwordRef}
+          label="Senha"
+          value={password}
+          onChangeText={(value) => {
+            setPassword(value)
+            clearError('password')
+          }}
+          error={errors.password}
+          secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+          placeholder="••••••••"
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+        />
       </View>
 
+      {formError ? (
+        <AppText color={colors.negative} style={styles.formError}>
+          {formError}
+        </AppText>
+      ) : null}
+
       <Pressable
-        onPress={() => router.replace('/converter')}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-        <AppText style={styles.buttonLabel}>Entrar</AppText>
+        accessibilityRole="button"
+        accessibilityState={{ disabled: submitting }}
+        disabled={submitting}
+        onPress={handleSubmit}
+        style={({ pressed }) => [styles.button, (pressed || submitting) && styles.pressed]}>
+        <AppText style={styles.buttonLabel}>{submitting ? 'Entrando…' : 'Entrar'}</AppText>
       </Pressable>
 
-      <Pressable style={styles.link}>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/register')} style={styles.link}>
         <AppText color={colors.textMuted}>Criar uma conta</AppText>
       </Pressable>
     </AppShell>
@@ -71,19 +128,6 @@ const styles = StyleSheet.create({
   form: {
     gap: spacing.xl,
   },
-  field: {
-    gap: spacing.sm,
-  },
-  input: {
-    height: 52,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.surfaceBorder,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 16,
-  },
   button: {
     height: 52,
     borderRadius: radius.md,
@@ -98,6 +142,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  formError: {
+    textAlign: 'center',
   },
   link: {
     alignItems: 'center',
