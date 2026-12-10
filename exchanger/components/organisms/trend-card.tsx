@@ -1,6 +1,7 @@
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
 import { formatNumber } from '@/lib/format'
+import { trendDirection } from '@/lib/rates'
 import { colors, fonts, radius, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { StyleSheet, View } from 'react-native'
@@ -11,30 +12,35 @@ type TrendCardProps = {
   periodLabel: string
 }
 
+const LOOKS = {
+  up: { color: colors.positive, icon: 'trending-up', title: 'Tendência de alta', movement: 'em movimento de subida' },
+  down: { color: colors.negative, icon: 'trending-down', title: 'Tendência de baixa', movement: 'em movimento de queda' },
+  flat: { color: colors.gold, icon: 'minus', title: 'Tendência estável', movement: 'sem direção clara' },
+} as const
+
 export function TrendCard({ currencyName, change, periodLabel }: TrendCardProps) {
-  const isPositive = change >= 0
-  const accent = isPositive ? colors.positive : colors.negative
+  const look = LOOKS[trendDirection(change)]
 
   return (
     <AppCard style={styles.card}>
-      <View style={[styles.badge, { backgroundColor: `${accent}1F` }]}>
-        <Feather name={isPositive ? 'trending-up' : 'trending-down'} size={26} color={accent} />
+      <View style={[styles.badge, { backgroundColor: `${look.color}1F` }]}>
+        <Feather name={look.icon} size={26} color={look.color} />
       </View>
 
-      <AppText variant="title" color={accent} style={styles.title}>
-        {isPositive ? 'Tendência de alta' : 'Tendência de baixa'}
+      <AppText variant="title" color={look.color} style={styles.title}>
+        {look.title}
       </AppText>
 
       <AppText color={colors.textMuted} style={styles.description}>
-        {`${currencyName} em movimento de ${isPositive ? 'subida' : 'queda'} nos últimos ${periodLabel}`}
+        {`${currencyName} ${look.movement} nos últimos ${periodLabel}`}
       </AppText>
 
-      <AppText color={accent} style={styles.value}>
+      <AppText color={look.color} style={styles.value}>
         {`${change >= 0 ? '+' : ''}${formatNumber(change, 1)}%`}
       </AppText>
 
       <AppText color={colors.textMuted} style={styles.legend}>
-        vs. média do período
+        na linha de tendência do período
       </AppText>
     </AppCard>
   )

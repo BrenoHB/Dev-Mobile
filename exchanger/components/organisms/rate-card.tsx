@@ -2,8 +2,9 @@ import { StyleSheet, View } from 'react-native'
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
 import { RateChart } from '@/components/molecules/rate-chart'
-import { Currency, pairRate, rateHistory } from '@/data/currencies'
-import { formatNumber } from '@/lib/format'
+import { Currency, pairDate, pairRate } from '@/data/currencies'
+import { useRateHistory } from '@/hooks/use-rate-history'
+import { formatDayMonth, formatNumber } from '@/lib/format'
 import { colors, spacing } from '@/theme'
 
 type RateCardProps = {
@@ -12,10 +13,12 @@ type RateCardProps = {
 }
 
 export function RateCard({ from, to }: RateCardProps) {
+  const { points, status } = useRateHistory(from.code, to.code, '30D')
+
   return (
     <AppCard>
       <View style={styles.header}>
-        <AppText variant="caption">Cotação atual</AppText>
+        <AppText variant="caption">{`Cotação de ${formatDayMonth(pairDate(from, to))}`}</AppText>
         <AppText variant="caption" color={colors.gold}>{`${to.code}/${from.code}`}</AppText>
       </View>
 
@@ -23,7 +26,7 @@ export function RateCard({ from, to }: RateCardProps) {
         {formatNumber(pairRate(from, to), 4)}
       </AppText>
 
-      <RateChart points={rateHistory} />
+      {status === 'ready' && <RateChart points={points} height={150} />}
     </AppCard>
   )
 }

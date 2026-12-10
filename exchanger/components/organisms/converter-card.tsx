@@ -96,6 +96,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontFamily: fonts.mono,
     fontSize: 34,
     letterSpacing: 2,

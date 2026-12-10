@@ -1,47 +1,56 @@
 import { AppText } from '@/components/atoms/app-text'
-import { Flag } from '@/components/atoms/flag'
+import { CurrencySelectModal } from '@/components/molecules/currency-select-modal'
 import { FavoriteChip } from '@/components/molecules/favorite-chip'
 import { AppShell } from '@/components/organisms/app-shell'
 import { ConverterCard } from '@/components/organisms/converter-card'
 import { RateCard } from '@/components/organisms/rate-card'
+import { RatesGate } from '@/components/organisms/rates-gate'
+import { ScreenHeader } from '@/components/organisms/screen-header'
+import { WalletBar } from '@/components/organisms/wallet-bar'
+import { WalletCard } from '@/components/organisms/wallet-card'
 import { useCurrency } from '@/context/currency-context'
-import { convert, currencies, Currency, favorites, getCurrency, pairRate } from '@/data/currencies'
+import { convert, pairRate } from '@/data/currencies'
 import { formatNumber, parseNumber } from '@/lib/format'
 import { colors, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native'
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native'
 
 export default function Converter() {
-  const { from, to, setFrom, setTo, swap } = useCurrency()
+  return (
+    <RatesGate>
+      <ConverterScreen />
+    </RatesGate>
+  )
+}
+
+function ConverterScreen() {
+  const { from, to, setFrom, setTo, swap, favorites, getCurrency } = useCurrency()
   const [amount, setAmount] = useState('1.000,00')
   const [picker, setPicker] = useState<'from' | 'to' | null>(null)
   const numericAmount = parseNumber(amount)
   const convertedAmount = convert(numericAmount, from, to)
   const rate = pairRate(from, to)
 
-  const selectCurrency = (currency: Currency) => {
-    if (picker === 'from') setFrom(currency)
-    if (picker === 'to') setTo(currency)
+  const selectCurrency = (code: string) => {
+    if (picker === 'from') setFrom(code)
+    if (picker === 'to') setTo(code)
     setPicker(null)
   }
 
   const shareConversion = async () => {
     await Share.share({
-      message: `${formatNumber(numericAmount)} ${from.code} = ${formatNumber(convertedAmount)} ${to.code}\nCotação: 1 ${from.code} = ${formatNumber(rate, 4)} ${to.code}`,
+      message: `${formatNumber(numericAmount)} ${from.code} = ${formatNumber(convertedAmount)} ${to.code}\nCotação: 1 ${to.code} = ${formatNumber(rate, 4)} ${from.code}`,
     })
   }
 
   return (
-    <AppShell showLogout>
+    <AppShell>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <AppText variant="caption" color={colors.gold}>
-            Maré · Câmbio
-          </AppText>
-          <AppText variant="title">Converter</AppText>
-        </View>
+        <ScreenHeader caption="Exchanger · Câmbio" title="Converter" />
+
+        <WalletBar />
 
         <ConverterCard
           from={from}
@@ -94,9 +103,11 @@ export default function Converter() {
           </View>
           <View style={styles.breakdownRow}>
             <AppText color={colors.textMuted}>Taxa aplicada</AppText>
-            <AppText variant="label">1 {from.code} = {formatNumber(rate, 4)} {to.code}</AppText>
+            <AppText variant="label">1 {to.code} = {formatNumber(rate, 4)} {from.code}</AppText>
           </View>
         </View>
+
+        <WalletCard from={from} to={to} amount={numericAmount} />
 
         <RateCard from={from} to={to} />
 
@@ -104,71 +115,33 @@ export default function Converter() {
           <AppText variant="caption" style={styles.sectionTitle}>
             Favoritas
           </AppText>
-          <View style={styles.favorites}>
-            {favorites.map(code => (
-              <FavoriteChip
-                key={code}
-                code={code}
-                active={to.code === code}
-                onPress={() => setTo(getCurrency(code))}
-              />
-            ))}
-          </View>
+          {favorites.length > 0 ? (
+            <View style={styles.favorites}>
+              {favorites
+                .filter(code => getCurrency(code))
+                .map(code => (
+                  <FavoriteChip
+                    key={code}
+                    code={code}
+                    active={to.code === code}
+                    onPress={() => setTo(code)}
+                  />
+                ))}
+            </View>
+          ) : (
+            <AppText color={colors.textMuted} style={styles.helperText}>
+              Toque na estrela ao escolher uma moeda para fixá-la aqui.
+            </AppText>
+          )}
         </View>
       </ScrollView>
 
-      <Modal
+      <CurrencySelectModal
         visible={picker !== null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setPicker(null)}>
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicker(null)} />
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <View>
-                <AppText variant="caption" color={colors.gold}>
-                  Converter
-                </AppText>
-                <AppText variant="label">Escolha a moeda</AppText>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Fechar seleção de moeda"
-                onPress={() => setPicker(null)}
-                style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
-                <Feather name="x" size={20} color={colors.textMuted} />
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {currencies.map(currency => {
-                const selected = currency.code === (picker === 'from' ? from.code : to.code)
-
-                return (
-                  <Pressable
-                    key={currency.code}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Selecionar ${currency.name}`}
-                    onPress={() => selectCurrency(currency)}
-                    style={({ pressed }) => [
-                      styles.currencyOption,
-                      selected && styles.selectedOption,
-                      pressed && styles.pressed,
-                    ]}>
-                    <Flag country={currency.country} />
-                    <View style={styles.currencyCopy}>
-                      <AppText variant="label">{currency.name}</AppText>
-                      <AppText variant="caption">{currency.code}</AppText>
-                    </View>
-                    {selected && <Feather name="check" size={18} color={colors.gold} />}
-                  </Pressable>
-                )
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        selected={picker === 'from' ? from.code : to.code}
+        onSelect={selectCurrency}
+        onClose={() => setPicker(null)}
+      />
     </AppShell>
   )
 }
@@ -177,9 +150,6 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.xl,
     paddingBottom: spacing.xxl,
-  },
-  header: {
-    gap: spacing.sm,
   },
   sectionTitle: {
     marginBottom: spacing.md,
@@ -243,43 +213,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.md,
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  },
-  modalSheet: {
-    maxHeight: '72%',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: spacing.lg,
-    borderTopRightRadius: spacing.lg,
-    padding: spacing.lg,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  closeButton: {
-    padding: spacing.sm,
-  },
-  currencyOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 58,
-    paddingHorizontal: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceBorder,
-    gap: spacing.md,
-  },
-  selectedOption: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  currencyCopy: {
-    flex: 1,
-    gap: 2,
   },
   pressed: {
     opacity: 0.65,

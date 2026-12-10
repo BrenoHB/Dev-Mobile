@@ -53,7 +53,7 @@ export default function Login() {
     <AppShell style={styles.shell}>
       <View style={styles.header}>
         <AppText variant="caption" color={colors.gold}>
-          Maré · Câmbio
+          Exchanger · Câmbio
         </AppText>
         <AppText variant="title">Entrar</AppText>
       </View>

@@ -1,7 +1,8 @@
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
 import { AppShell } from '@/components/organisms/app-shell'
-import { useSession } from '@/context/session-context'
+import { SessionUser, useSession } from '@/context/session-context'
+import { describeError, patch } from '@/lib/api'
 import { colors, radius, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -20,6 +21,7 @@ function SettingRow({ icon, label, value, onPress }: SettingRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}>
       <View style={styles.settingIcon}>
@@ -29,20 +31,23 @@ function SettingRow({ icon, label, value, onPress }: SettingRowProps) {
         {label}
       </AppText>
       {value && <AppText color={colors.textMuted}>{value}</AppText>}
-      <Feather name="chevron-right" size={18} color={colors.textMuted} />
+      {onPress && <Feather name="chevron-right" size={18} color={colors.textMuted} />}
     </Pressable>
   )
 }
 
 export default function Profile() {
-  const { session, signOut } = useSession()
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true)
-  const [name, setName] = useState(session?.user.name ?? '')
-  const [email, setEmail] = useState(session?.user.email ?? '')
+  const { session, signOut, updateUser } = useSession()
+  const token = session?.token
+  const name = session?.user.name ?? ''
+  const email = session?.user.email ?? ''
   const memberSince = session ? new Date(session.user.createdAt).getFullYear() : null
+  const [notificationsEnabled, setNotificationsEnabled] = useState(session?.user.notificationsEnabled ?? true)
   const [draftName, setDraftName] = useState(name)
   const [draftEmail, setDraftEmail] = useState(email)
   const [editVisible, setEditVisible] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<ReturnType<typeof describeError> | null>(null)
 
   const initials = name
     .split(' ')
@@ -51,19 +56,38 @@ export default function Profile() {
     .map(part => part[0])
     .join('')
     .toUpperCase()
-  const canSave = draftName.trim().length >= 2 && draftEmail.includes('@')
+  const canSave = !saving && draftName.trim().length >= 2 && draftEmail.includes('@')
 
   const openEditor = () => {
     setDraftName(name)
     setDraftEmail(email)
+    setFormError(null)
     setEditVisible(true)
   }
 
-  const saveProfile = () => {
+  const saveProfile = async () => {
     if (!canSave) return
-    setName(draftName.trim())
-    setEmail(draftEmail.trim())
-    setEditVisible(false)
+    setSaving(true)
+    setFormError(null)
+    try {
+      const user = await patch<SessionUser>('/users/me', { name: draftName.trim(), email: draftEmail.trim() }, token)
+      await updateUser(user)
+      setEditVisible(false)
+    } catch (caught) {
+      setFormError(describeError(caught))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleNotifications = async (value: boolean) => {
+    setNotificationsEnabled(value)
+    try {
+      const user = await patch<SessionUser>('/users/me', { notificationsEnabled: value }, token)
+      await updateUser(user)
+    } catch {
+      setNotificationsEnabled(!value)
+    }
   }
 
   return (
@@ -79,7 +103,7 @@ export default function Profile() {
           </Pressable>
           <View>
             <AppText variant="caption" color={colors.gold}>
-              Maré · Conta
+              Exchanger · Conta
             </AppText>
             <AppText variant="title">Perfil</AppText>
           </View>
@@ -112,9 +136,9 @@ export default function Profile() {
             Preferências
           </AppText>
           <AppCard style={styles.settingsCard}>
-            <SettingRow icon="dollar-sign" label="Moeda principal" value="BRL" />
+            <SettingRow icon="dollar-sign" label="Moeda principal" value="Em breve" />
             <View style={styles.divider} />
-            <SettingRow icon="globe" label="Idioma" value="Português" />
+            <SettingRow icon="globe" label="Idioma" value="Em breve" />
             <View style={styles.divider} />
             <View style={styles.settingRow}>
               <View style={styles.settingIcon}>
@@ -126,7 +150,7 @@ export default function Profile() {
               <Switch
                 accessibilityLabel="Ativar notificações"
                 value={notificationsEnabled}
-                onValueChange={setNotificationsEnabled}
+                onValueChange={toggleNotifications}
                 trackColor={{ false: colors.surfaceRaised, true: colors.gold }}
                 thumbColor={colors.text}
               />
@@ -151,11 +175,11 @@ export default function Profile() {
               onPress={() => router.push('/alerts')}
             />
             <View style={styles.divider} />
-            <SettingRow icon="help-circle" label="Central de ajuda" />
+            <SettingRow icon="help-circle" label="Central de ajuda" value="Em breve" />
             <View style={styles.divider} />
-            <SettingRow icon="shield" label="Privacidade e segurança" />
+            <SettingRow icon="shield" label="Privacidade e segurança" value="Em breve" />
             <View style={styles.divider} />
-            <SettingRow icon="info" label="Sobre o Maré" value="v1.0.0" />
+            <SettingRow icon="info" label="Sobre o Exchanger" value="v1.0.0" />
           </AppCard>
         </View>
 
@@ -202,6 +226,7 @@ export default function Profile() {
                 selectionColor={colors.gold}
                 style={styles.input}
               />
+              {formError?.fields?.name && <AppText style={styles.errorText}>{formError.fields.name}</AppText>}
             </View>
             <View style={styles.field}>
               <AppText variant="caption">E-mail</AppText>
@@ -215,14 +240,16 @@ export default function Profile() {
                 selectionColor={colors.gold}
                 style={styles.input}
               />
+              {formError?.fields?.email && <AppText style={styles.errorText}>{formError.fields.email}</AppText>}
             </View>
+            {formError && !formError.fields && <AppText style={styles.errorText}>{formError.message}</AppText>}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Salvar alterações do perfil"
               disabled={!canSave}
               onPress={saveProfile}
               style={({ pressed }) => [styles.saveButton, !canSave && styles.disabled, pressed && styles.pressed]}>
-              <AppText style={styles.saveButtonLabel}>Salvar alterações</AppText>
+              <AppText style={styles.saveButtonLabel}>{saving ? 'Salvando...' : 'Salvar alterações'}</AppText>
             </Pressable>
           </View>
         </View>
@@ -374,5 +401,9 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.4,
+  },
+  errorText: {
+    fontSize: 13,
+    color: colors.negative,
   },
 })

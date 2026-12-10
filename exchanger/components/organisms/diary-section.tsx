@@ -1,47 +1,110 @@
 import { AppText } from '@/components/atoms/app-text'
+import { Flag } from '@/components/atoms/flag'
 import { Pill } from '@/components/atoms/pill'
+import { CurrencySelectModal } from '@/components/molecules/currency-select-modal'
 import { DiaryEntry } from '@/components/molecules/diary-entry'
-import { DiaryRecord } from '@/data/history'
-import { formatNumber, parseNumber } from '@/lib/format'
+import { useCurrency } from '@/context/currency-context'
+import { useDiary } from '@/hooks/use-diary'
+import { describeError, get } from '@/lib/api'
+import { formatNumber, isoToBrDate, maskDate, parseBrDate, parseNumber, todayISO } from '@/lib/format'
+import { NO_COMPARISON } from '@/lib/rates'
 import { colors, radius, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
-import { useState } from 'react'
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native'
 
-type DiarySectionProps = {
-  entries: DiaryRecord[]
-}
-
-export function DiarySection({ entries }: DiarySectionProps) {
-  const [records, setRecords] = useState(entries)
+export function DiarySection() {
+  const { to, getCurrency } = useCurrency()
+  const { entries, status, reload, add, remove } = useDiary()
   const [modalVisible, setModalVisible] = useState(false)
+  const [selectVisible, setSelectVisible] = useState(false)
+  const [currency, setCurrency] = useState('USD')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
   const [rate, setRate] = useState('')
+  const [rateHint, setRateHint] = useState('')
   const [direction, setDirection] = useState<'buy' | 'sell'>('buy')
+  const [date, setDate] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
 
-  const addRecord = () => {
-    const parsedAmount = parseNumber(amount)
-    const parsedRate = parseNumber(rate)
+  const openForm = () => {
+    setCurrency(to.code === 'BRL' ? 'USD' : to.code)
+    setDate(isoToBrDate(todayISO()))
+    setError('')
+    setModalVisible(true)
+  }
 
-    if (!description.trim() || parsedAmount <= 0 || parsedRate <= 0) return
+  const isoDate = parseBrDate(date)
+  const futureDate = isoDate !== null && isoDate > todayISO()
 
-    setRecords(current => [
-      {
-        id: `${Date.now()}`,
-        date: 'Hoje',
-        description: description.trim(),
-        amount: parsedAmount,
-        currency: 'USD',
-        direction,
-        rate: parsedRate,
-      },
-      ...current,
-    ])
-    setDescription('')
-    setAmount('')
+  useEffect(() => {
+    if (!modalVisible || isoDate === null || futureDate) {
+      setRateHint('')
+      return
+    }
+    if (isoDate === todayISO()) {
+      const current = getCurrency(currency)
+      setRate(current ? formatNumber(current.rate, 4) : '')
+      setRateHint('')
+      return
+    }
+
+    let active = true
     setRate('')
-    setModalVisible(false)
+    setRateHint('Buscando a cotação do dia...')
+    get<{ rate: number }>(`/rates/day?currency=${currency}&date=${isoDate}`)
+      .then(data => {
+        if (!active) return
+        setRate(formatNumber(data.rate, 4))
+        setRateHint(`Cotação de ${isoToBrDate(isoDate)}: R$ ${formatNumber(data.rate, 4)}`)
+      })
+      .catch(() => {
+        if (active) setRateHint(NO_COMPARISON)
+      })
+    return () => {
+      active = false
+    }
+  }, [modalVisible, currency, isoDate, futureDate, getCurrency])
+  const dateError =
+    date.length < 10 ? '' : isoDate === null ? 'Data inválida' : futureDate ? 'A data não pode ser no futuro' : ''
+
+  const canSave =
+    !saving &&
+    description.trim() !== '' &&
+    parseNumber(amount) > 0 &&
+    parseNumber(rate) > 0 &&
+    isoDate !== null &&
+    !futureDate
+
+  const addRecord = async () => {
+    if (!canSave || isoDate === null) return
+    setSaving(true)
+    setError('')
+    try {
+      await add({
+        type: direction,
+        currency,
+        amount: parseNumber(amount),
+        rate: parseNumber(rate),
+        description: description.trim(),
+        date: isoDate,
+      })
+      setDescription('')
+      setAmount('')
+      setModalVisible(false)
+    } catch (caught) {
+      const { message, fields } = describeError(caught)
+      setError(fields ? Object.values(fields)[0] : message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeRecord = (id: number) => {
+    setListError('')
+    remove(id).catch(() => setListError('Não foi possível apagar o registro.'))
   }
 
   return (
@@ -50,10 +113,10 @@ export function DiarySection({ entries }: DiarySectionProps) {
         <View>
           <AppText variant="caption">Seu diário de câmbio</AppText>
           <AppText color={colors.textMuted} style={styles.count}>
-            {records.length} {records.length === 1 ? 'registro' : 'registros'} salvos
+            {entries.length} {entries.length === 1 ? 'registro salvo' : 'registros salvos'}
           </AppText>
         </View>
-        <Pill active style={styles.button} onPress={() => setModalVisible(true)}>
+        <Pill active style={styles.button} onPress={openForm}>
           <AppText color={colors.gold} style={styles.buttonLabel}>
             + Registrar troca
           </AppText>
@@ -61,23 +124,30 @@ export function DiarySection({ entries }: DiarySectionProps) {
       </View>
 
       <AppText color={colors.textMuted} style={styles.hint}>
-        Registro manual — anote as trocas que você fez fora do app pra comparar com a cotação de
-        hoje.
+        Suas compras no app entram aqui sozinhas. Use o registro manual para anotar trocas feitas
+        fora do app e comparar com a cotação de hoje.
       </AppText>
 
-      <View>
-        {records.map(entry => (
-          <DiaryEntry
-            key={entry.id}
-            date={entry.date}
-            description={entry.description}
-            amount={formatNumber(entry.amount)}
-            currency={entry.currency}
-            direction={entry.direction}
-            rate={formatNumber(entry.rate, 4)}
-          />
-        ))}
-      </View>
+      {listError !== '' && <AppText style={styles.error}>{listError}</AppText>}
+
+      {status === 'loading' && <ActivityIndicator color={colors.gold} style={styles.status} />}
+
+      {status === 'error' && (
+        <View style={styles.status}>
+          <AppText color={colors.textMuted}>Não foi possível carregar o diário.</AppText>
+          <Pill style={styles.button} onPress={reload}>
+            <AppText style={styles.buttonLabel}>Tentar de novo</AppText>
+          </Pill>
+        </View>
+      )}
+
+      {status === 'ready' && (
+        <View style={styles.list}>
+          {entries.map(entry => (
+            <DiaryEntry key={entry.id} entry={entry} onRemove={() => removeRecord(entry.id)} />
+          ))}
+        </View>
+      )}
 
       <Modal
         visible={modalVisible}
@@ -113,6 +183,7 @@ export function DiarySection({ entries }: DiarySectionProps) {
             <TextInput
               value={description}
               onChangeText={setDescription}
+              maxLength={120}
               placeholder="Descrição da troca"
               placeholderTextColor={colors.textMuted}
               selectionColor={colors.gold}
@@ -128,32 +199,69 @@ export function DiarySection({ entries }: DiarySectionProps) {
                 selectionColor={colors.gold}
                 style={[styles.input, styles.halfInput]}
               />
-              <AppText variant="label">USD</AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Escolher moeda"
+                onPress={() => setSelectVisible(true)}
+                style={styles.currencyButton}>
+                <Flag country={getCurrency(currency)?.country ?? null} width={20} />
+                <AppText variant="label">{currency}</AppText>
+                <Feather name="chevron-down" size={14} color={colors.textMuted} />
+              </Pressable>
             </View>
+            <View style={styles.inputRow}>
+              <TextInput
+                value={date}
+                onChangeText={text => setDate(maskDate(text))}
+                keyboardType="number-pad"
+                maxLength={10}
+                placeholder="Data da troca (DD/MM/AAAA)"
+                placeholderTextColor={colors.textMuted}
+                selectionColor={colors.gold}
+                accessibilityLabel="Data da troca"
+                style={[styles.input, styles.halfInput]}
+              />
+              <Feather name="calendar" size={16} color={colors.textMuted} />
+            </View>
+            {dateError !== '' && <AppText style={styles.fieldError}>{dateError}</AppText>}
             <View style={styles.inputRow}>
               <TextInput
                 value={rate}
                 onChangeText={setRate}
                 keyboardType="decimal-pad"
                 placeholder="Taxa negociada"
+                accessibilityLabel="Taxa negociada"
                 placeholderTextColor={colors.textMuted}
                 selectionColor={colors.gold}
                 style={[styles.input, styles.halfInput]}
               />
               <AppText variant="label">BRL</AppText>
             </View>
+            {rateHint !== '' && (
+              <AppText style={rateHint === NO_COMPARISON ? styles.fieldError : styles.fieldHint}>{rateHint}</AppText>
+            )}
+
+            {error !== '' && <AppText style={styles.error}>{error}</AppText>}
+
             <Pressable
               onPress={addRecord}
-              disabled={!description.trim() || parseNumber(amount) <= 0 || parseNumber(rate) <= 0}
-              style={({ pressed }) => [
-                styles.saveButton,
-                (!description.trim() || parseNumber(amount) <= 0 || parseNumber(rate) <= 0) && styles.disabled,
-                pressed && styles.pressed,
-              ]}>
-              <AppText style={styles.saveButtonText}>Salvar registro</AppText>
+              disabled={!canSave}
+              style={({ pressed }) => [styles.saveButton, !canSave && styles.disabled, pressed && styles.pressed]}>
+              <AppText style={styles.saveButtonText}>{saving ? 'Salvando...' : 'Salvar registro'}</AppText>
             </Pressable>
           </View>
         </View>
+
+        <CurrencySelectModal
+          visible={selectVisible}
+          selected={currency}
+          exclude={['BRL']}
+          onSelect={code => {
+            setCurrency(code)
+            setSelectVisible(false)
+          }}
+          onClose={() => setSelectVisible(false)}
+        />
       </Modal>
     </View>
   )
@@ -179,6 +287,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  list: { marginTop: spacing.md },
+  status: { marginTop: spacing.lg, alignItems: 'center', gap: spacing.md },
+  error: { marginTop: spacing.sm, fontSize: 13, color: colors.negative },
+  fieldError: { fontSize: 13, color: colors.negative },
+  fieldHint: { fontSize: 13, color: colors.textMuted },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
   modalSheet: {
     backgroundColor: colors.surface,
@@ -214,7 +327,8 @@ const styles = StyleSheet.create({
     borderColor: colors.surfaceBorder,
     backgroundColor: colors.background,
   },
-  halfInput: { flex: 1, borderWidth: 0, backgroundColor: 'transparent' },
+  halfInput: { flex: 1, minWidth: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  currencyButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   saveButton: { height: 50, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, borderRadius: radius.md, backgroundColor: colors.gold },
   saveButtonText: { color: colors.background, fontWeight: '700' },
   disabled: { opacity: 0.4 },

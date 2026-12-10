@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
 import { DateField } from '@/components/molecules/date-field'
-import { formatNumber } from '@/lib/format'
+import { formatDate, formatNumber } from '@/lib/format'
 import { colors, fonts, spacing } from '@/theme'
 
 type CompareCardProps = {
@@ -19,8 +19,8 @@ export function CompareCard({ start, end, change }: CompareCardProps) {
       <AppText variant="caption">Comparar datas</AppText>
 
       <View style={styles.fields}>
-        <DateField label="De" value={start} />
-        <DateField label="Hoje" value={end} />
+        <DateField label="De" value={formatDate(start)} />
+        <DateField label="Até" value={formatDate(end)} />
       </View>
 
       <View style={styles.footer}>

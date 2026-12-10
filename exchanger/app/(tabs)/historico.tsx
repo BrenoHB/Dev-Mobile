@@ -1,39 +1,56 @@
-import { AppText } from '@/components/atoms/app-text'
+import { HistoryStatus } from '@/components/molecules/history-status'
 import { PeriodSelector } from '@/components/molecules/period-selector'
 import { AppShell } from '@/components/organisms/app-shell'
+import { PairBar } from '@/components/organisms/pair-bar'
 import { CompareCard } from '@/components/organisms/compare-card'
 import { DiarySection } from '@/components/organisms/diary-section'
 import { RangeCard } from '@/components/organisms/range-card'
+import { RatesGate } from '@/components/organisms/rates-gate'
+import { ScreenHeader } from '@/components/organisms/screen-header'
+import { WalletBar } from '@/components/organisms/wallet-bar'
 import { useCurrency } from '@/context/currency-context'
-import { pairRate } from '@/data/currencies'
-import { Period, diaryEntries, history, periodChange, seriesFor, today } from '@/data/history'
-import { colors, spacing } from '@/theme'
+import { Period } from '@/data/history'
+import { useRateHistory } from '@/hooks/use-rate-history'
+import { firstLastChange } from '@/lib/rates'
+import { spacing } from '@/theme'
 import { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 
 export default function Historico() {
+  return (
+    <RatesGate>
+      <HistoricoScreen />
+    </RatesGate>
+  )
+}
+
+function HistoricoScreen() {
   const { from, to } = useCurrency()
   const [period, setPeriod] = useState<Period>('30D')
-
-  const values = seriesFor(period, pairRate(from, to))
+  const { points, status, reload } = useRateHistory(from.code, to.code, period)
+  const change = firstLastChange(points.map(point => point.rate))
 
   return (
-    <AppShell showLogout>
+    <AppShell>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <AppText variant="caption" color={colors.gold}>
-            Maré · Histórico
-          </AppText>
-          <AppText variant="title">{`Histórico ${to.code}/${from.code}`}</AppText>
-        </View>
+        <ScreenHeader caption="Exchanger · Histórico" title={`Histórico ${to.code}/${from.code}`} />
+
+        <WalletBar />
+
+        <PairBar />
 
         <PeriodSelector value={period} onChange={setPeriod} />
 
-        <RangeCard values={values} />
+        {status === 'ready' && change !== null ? (
+          <>
+            <RangeCard points={points} />
+            <CompareCard start={points[0].date} end={points[points.length - 1].date} change={change} />
+          </>
+        ) : (
+          <HistoryStatus status={status} reload={reload} />
+        )}
 
-        <CompareCard start={history[period].start} end={today} change={periodChange(period)} />
-
-        <DiarySection entries={diaryEntries} />
+        <DiarySection />
       </ScrollView>
     </AppShell>
   )
@@ -43,8 +60,5 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.xl,
     paddingBottom: spacing.xxl,
-  },
-  header: {
-    gap: spacing.sm,
   },
 })

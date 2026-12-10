@@ -8,6 +8,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A1524",
     "splash": {
+      "image": "./assets/images/splash-transparent.png",
       "backgroundColor": "#0A1524"
     },
     "newArchEnabled": true,
