@@ -15,6 +15,7 @@ const maria = {
   nome: 'Maria Silva',
   email: 'maria@email.com',
   criado_em: '2026-12-09T00:00:00Z',
+  notificacoes_ativas: true,
 }
 
 const mariaJson = {
@@ -22,6 +23,12 @@ const mariaJson = {
   name: 'Maria Silva',
   email: 'maria@email.com',
   createdAt: '2026-12-09T00:00:00Z',
+  notificationsEnabled: true,
+}
+
+// O Supabase simulado devolve a linha inteira; isto confere se a coluna foi mesmo pedida
+function selectedColumns(query) {
+  return query.calls.find(([method]) => method === 'select')[1]
 }
 
 describe('POST /users', () => {
@@ -101,6 +108,7 @@ describe('POST /sessions', () => {
     expect(res.status).toBe(200)
     expect(res.body.user).toEqual(mariaJson)
     expect(verifyToken(res.body.token)).toBe(1)
+    expect(selectedColumns(callsOn('usuarios')[0])).toContain('notificacoes_ativas')
   })
 
   it('devolve 400 quando faltam e-mail e senha', async () => {
@@ -139,6 +147,7 @@ describe('GET /users/me', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual(mariaJson)
     expect(callsOn('usuarios')[0].calls).toContainEqual(['eq', 'id', 1])
+    expect(selectedColumns(callsOn('usuarios')[0])).toContain('notificacoes_ativas')
   })
 })
 
