@@ -39,6 +39,13 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => <Feather name="compass" size={20} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="trip"
+        options={{
+          title: 'Viagem',
+          tabBarIcon: ({ color }) => <Feather name="map" size={20} color={color} />,
+        }}
+      />
     </Tabs>
   )
 }

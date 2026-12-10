@@ -5,6 +5,9 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://exchanger-api.vercel.app"
+      },
       "android": {
         "buildType": "apk"
       }

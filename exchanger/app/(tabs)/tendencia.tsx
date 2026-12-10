@@ -1,13 +1,21 @@
 import { AppText } from '@/components/atoms/app-text'
 import { AppCard } from '@/components/molecules/app-card'
+import { HistoryStatus } from '@/components/molecules/history-status'
 import { Notice } from '@/components/molecules/notice'
 import { PeriodSelector } from '@/components/molecules/period-selector'
 import { RateChart } from '@/components/molecules/rate-chart'
 import { AppShell } from '@/components/organisms/app-shell'
+import { PairBar } from '@/components/organisms/pair-bar'
+import { ScreenHeader } from '@/components/organisms/screen-header'
 import { TrendCard } from '@/components/organisms/trend-card'
+import { RatesGate } from '@/components/organisms/rates-gate'
+import { WalletBar } from '@/components/organisms/wallet-bar'
 import { useCurrency } from '@/context/currency-context'
 import { pairRate } from '@/data/currencies'
-import { Period, periodChange, seriesFor } from '@/data/history'
+import { Period, periodLabels } from '@/data/history'
+import { useRateHistory } from '@/hooks/use-rate-history'
+import { formatNumber } from '@/lib/format'
+import { trendChange } from '@/lib/rates'
 import { colors, radius, spacing } from '@/theme'
 import { Feather } from '@expo/vector-icons'
 import { router } from 'expo-router'
@@ -15,44 +23,55 @@ import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 export default function Tendencia() {
+  return (
+    <RatesGate>
+      <TendenciaScreen />
+    </RatesGate>
+  )
+}
+
+function TendenciaScreen() {
   const { from, to } = useCurrency()
   const [period, setPeriod] = useState<Period>('7D')
+  const { points, status, reload } = useRateHistory(from.code, to.code, period)
+  const rates = points.map(point => point.rate)
+  const change = trendChange(rates)
   const rate = pairRate(from, to)
-  const values = seriesFor(period, rate)
-  const change = periodChange(period)
-  const highest = Math.max(...values)
-  const lowest = Math.min(...values)
-  const periodLabels: Record<Period, string> = { '7D': '7 dias', '30D': '30 dias', '6M': '6 meses', '1A': '1 ano' }
 
   return (
-    <AppShell showLogout>
+    <AppShell>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <AppText variant="caption" color={colors.gold}>
-            Maré · Leitura do momento
-          </AppText>
-          <AppText variant="title">Tendência</AppText>
-        </View>
+        <ScreenHeader caption="Exchanger · Leitura do momento" title="Tendência" />
+
+        <WalletBar />
+
+        <PairBar />
 
         <PeriodSelector value={period} onChange={setPeriod} />
 
-        <TrendCard currencyName={to.name} change={change} periodLabel={periodLabels[period]} />
+        {status === 'ready' && change !== null ? (
+          <>
+            <TrendCard currencyName={to.name} change={change} periodLabel={periodLabels[period]} />
 
-        <AppCard style={styles.chartCard}>
-          <View style={styles.chartHeader}>
-            <View>
-              <AppText variant="caption">Histórico do par</AppText>
-              <AppText variant="label" style={styles.pairLabel}>{from.code} / {to.code}</AppText>
-            </View>
-            <AppText color={colors.textMuted}>R$ {rate.toFixed(4)}</AppText>
-          </View>
-          <RateChart points={values} height={130} />
-          <View style={styles.rangeRow}>
-            <Metric label="Mínima" value={lowest.toFixed(4)} />
-            <Metric label="Máxima" value={highest.toFixed(4)} />
-            <Metric label="Atual" value={rate.toFixed(4)} accent />
-          </View>
-        </AppCard>
+            <AppCard style={styles.chartCard}>
+              <View style={styles.chartHeader}>
+                <View>
+                  <AppText variant="caption">Histórico do par</AppText>
+                  <AppText variant="label" style={styles.pairLabel}>{to.code} / {from.code}</AppText>
+                </View>
+                <AppText color={colors.textMuted}>{`${from.symbol} ${formatNumber(rate, 4)}`}</AppText>
+              </View>
+              <RateChart points={points} height={190} />
+              <View style={styles.rangeRow}>
+                <Metric label="Mínima" value={formatNumber(Math.min(...rates), 4)} />
+                <Metric label="Máxima" value={formatNumber(Math.max(...rates), 4)} />
+                <Metric label="Atual" value={formatNumber(rate, 4)} accent />
+              </View>
+            </AppCard>
+          </>
+        ) : (
+          <HistoryStatus status={status} reload={reload} />
+        )}
 
         <Pressable
           accessibilityRole="button"
@@ -79,18 +98,18 @@ export default function Tendencia() {
               <AppText variant="label" style={styles.methodTitle}>Como calculamos</AppText>
             </View>
             <View style={styles.periodBadge}>
-              <AppText style={styles.periodBadgeText}>7D</AppText>
+              <AppText style={styles.periodBadgeText}>{period}</AppText>
             </View>
           </View>
 
           <AppText style={styles.explanation}>
-            A tendência compara a cotação atual com a média recente para mostrar a direção do par.
+            A tendência traça a linha reta que melhor passa pelas cotações do período para mostrar a direção do par.
           </AppText>
 
           <View style={styles.methodSteps}>
-            <MethodStep number="01" title="Observamos" description="as cotações dos últimos 7 dias" />
-            <MethodStep number="02" title="Calculamos" description="a média do período escolhido" />
-            <MethodStep number="03" title="Comparamos" description="o valor atual com essa média" />
+            <MethodStep number="01" title="Observamos" description={`as cotações dos últimos ${periodLabels[period]}`} />
+            <MethodStep number="02" title="Traçamos" description="a linha reta que melhor passa por elas" />
+            <MethodStep number="03" title="Medimos" description="quanto ela subiu ou desceu (até ±0,5% é estável)" />
           </View>
 
           <View style={styles.methodFooter}>
@@ -114,9 +133,6 @@ const styles = StyleSheet.create({
   content: {
     gap: spacing.xl,
     paddingBottom: spacing.xxl,
-  },
-  header: {
-    gap: spacing.sm,
   },
   methodCard: { padding: spacing.lg },
   methodHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

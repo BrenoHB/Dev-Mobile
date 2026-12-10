@@ -1,4 +1,4 @@
-import { ApiError, get, post } from '@/lib/api'
+import { ApiError, get, post, setUnauthorizedHandler } from '@/lib/api'
 import { getItem, removeItem, setItem } from '@/lib/storage'
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
@@ -9,6 +9,7 @@ export type SessionUser = {
   name: string
   email: string
   createdAt: string
+  notificationsEnabled: boolean
 }
 
 export type Session = {
@@ -21,6 +22,7 @@ type SessionContextValue = {
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  updateUser: (user: SessionUser) => Promise<void>
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null)
@@ -45,6 +47,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (next) await setItem(STORAGE_KEY, JSON.stringify(next))
     else await removeItem(STORAGE_KEY)
   }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => saveSession(null))
+    return () => setUnauthorizedHandler(null)
+  }, [saveSession])
 
   // Ao abrir o app, recupera a sessão salva e confere com a API se o token ainda vale
   useEffect(() => {
@@ -85,6 +92,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await saveSession(next)
       },
       signOut: () => saveSession(null),
+      updateUser: async (user: SessionUser) => {
+        if (session) await saveSession({ ...session, user })
+      },
     }),
     [session, isLoading, saveSession],
   )

@@ -1,5 +1,6 @@
 import { CurrencyProvider } from '@/context/currency-context'
 import { SessionProvider, useSession } from '@/context/session-context'
+import { WalletProvider } from '@/context/wallet-context'
 import { colors } from '@/theme'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -36,7 +37,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="alerts" />
-        <Stack.Screen name="trip" />
+        <Stack.Screen name="trips/[id]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!session}>
@@ -52,8 +53,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <CurrencyProvider>
-          <StatusBar style="light" />
-          <RootNavigator />
+          <WalletProvider>
+            <StatusBar style="light" />
+            <RootNavigator />
+          </WalletProvider>
         </CurrencyProvider>
       </SessionProvider>
     </SafeAreaProvider>
